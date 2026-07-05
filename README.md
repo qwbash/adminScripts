@@ -11,7 +11,7 @@
 | [`propertywithouttax.lua`](#propertywithouttaxlua)    | `/properties` | Просмотр владельцев имущества, на которое не начисляется налог          |
 | [`banners.lua`](#bannerslua)                          | `/banners`    | Удобный мониторинг баннеров                        |
 | [`streamzone.lua`](#streamzonelua)                    | `/szone`      | Чекер зоны стрима                                  |
-| [`checkuptopbusiness.lua`](#checkuptopbusinesslua)    | `/ccheck`     | Владельцы и заместители топ бизнесов в csv формате (id, owner, deputies) | 
+| [`checkuptopbusiness.lua`](#checkuptopbusinesslua)    | `/ccheck`     |  Проверка владельцев и заместителей топ бизнесо | 
 
 ---
 
