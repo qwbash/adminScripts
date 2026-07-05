@@ -8,9 +8,11 @@
 | ------------------------ | ------------- | ------------------------------------------------- |
 | `beautifulcp.lua`        | Автоматически | Изменяет цвет элементов диалога истории наказаний |
 | `warrender.lua`          | `/wrender`    | Рендер забитых каптов и стрел                     |
-| `propertywithouttax.lua` | `/properties` | Просмотр владельцев имущества без начисления налога          |
+| `propertywithouttax.lua` | `/properties` | Просмотр владельцев имущества, на которое не начисляется налог          |
 | `banners.lua`            | `/banners`    | Удобный мониторинг баннеров                        |
 | `streamzone.lua`         | `/szone`      | Чекер зоны стрима                                  |
+| `checkuptopbusiness.lua` | `/ccheck`     | Владельцы и заместители топ бизнесов в csv формате (id, owner, deputies) | 
+
 ---
 
 # beautifulcp.lua
@@ -85,6 +87,20 @@
 ### Отображение:
 
 ![alt text](images/image-7.png)
+
+---
+# checkuptopbusiness.lua
+
+**Команда активации:** `/ccheck`
+
+Удобное получение владельцев и заместителей топ бизнесов. Возможность сохранять результат в csv формате для удобной вставки в таблицы.
+Формат csv: id,owner,deputies
+
+### Меню:
+![alt text](images/image-8.png)
+![alt text](images/image-9.png)
+![alt text](images/image-10.png)
+![alt text](images/image-11.png)
 
 ---
 <a name="install-point"></a>
