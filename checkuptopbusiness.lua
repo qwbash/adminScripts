@@ -14,7 +14,7 @@ encoding.default            = 'CP1251'
 u8                          = encoding.UTF8
 
 local configPath = "config/checkupbiz.json"
-local defaultConfig = {
+local config = {
     mimgui = {
         style = 1
     },
@@ -28,7 +28,6 @@ local defaultConfig = {
         431, 432, 433, 434, 435, 436, 437, 439, 440, 441, 442, 460
     },
 }
-local config = {}
 cjc.load(configPath, config)
 
 local fuckArzDevelopers = {
@@ -57,7 +56,7 @@ function main()
     sampRegisterChatCommand('ccheck', function() WinState[0] = not WinState[0] end)
 
     if not doesFileExist(configPath) then
-        cjc.save(configPath, defaultConfig)
+        cjc.save(configPath, config)
     end
     
     while true do wait(0) 
