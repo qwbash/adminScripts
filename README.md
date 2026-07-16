@@ -15,7 +15,7 @@
 
 ---
 
-# beautifulcp.lua -> [Скачать](https://github.com/syyaaxxlocker/adminScripts/blob/main/scripts/beautifulcp.lua)
+# beautifulcp.lua -> [Скачать](https://raw.githubusercontent.com/syyaaxxlocker/adminScripts/refs/heads/main/scripts/beautifulcp.lua)
 
 Автоматически изменяет цвет элементов диалога истории наказаний, делая интерфейс более удобным.
 
@@ -29,7 +29,7 @@
 
 ---
 
-# warrender.lua -> [Скачать](https://github.com/syyaaxxlocker/adminScripts/blob/main/scripts/warrender.lua)
+# warrender.lua -> [Скачать](https://raw.githubusercontent.com/syyaaxxlocker/adminScripts/refs/heads/main/scripts/warrender.lua)
 
 **Команда активации:** `/wrender`
 
@@ -45,7 +45,7 @@
 
 ---
 
-# propertywithouttax.lua -> [Скачать](https://github.com/syyaaxxlocker/adminScripts/blob/main/scripts/propertywithouttax.lua)
+# propertywithouttax.lua -> [Скачать](https://raw.githubusercontent.com/syyaaxxlocker/adminScripts/refs/heads/main/scripts/propertywithouttax.lua)
 
 **Команда активации:** `/properties`
 
@@ -61,7 +61,7 @@
 ![alt text](images/image-4.png)
 
 ---
-# banners.lua -> [Скачать](https://github.com/syyaaxxlocker/adminScripts/blob/main/scripts/banners.lua)
+# banners.lua -> [Скачать](https://raw.githubusercontent.com/syyaaxxlocker/adminScripts/refs/heads/main/scripts/banners.lua)
 
 **Команда активации:** `/banners`
 
@@ -74,7 +74,7 @@
 ![alt text](images/image-5.png)
 
 ---
-# streamzone.lua -> [Скачать](https://github.com/syyaaxxlocker/adminScripts/blob/main/scripts/streamzone.lua)
+# streamzone.lua -> [Скачать](https://raw.githubusercontent.com/syyaaxxlocker/adminScripts/refs/heads/main/scripts/streamzone.lua)
 
 **Команда активации:** `/szone`
 
@@ -89,7 +89,7 @@
 ![alt text](images/image-7.png)
 
 ---
-# checkuptopbusiness.lua -> [Скачать](https://github.com/syyaaxxlocker/adminScripts/blob/main/scripts/checkuptopbusiness.lua)
+# checkuptopbusiness.lua -> [Скачать](https://raw.githubusercontent.com/syyaaxxlocker/adminScripts/refs/heads/main/scripts/checkuptopbusiness.lua)
 
 **Команда активации:** `/ccheck`
 
