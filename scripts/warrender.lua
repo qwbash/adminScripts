@@ -14,14 +14,13 @@ local directIni             = 'warsRender.ini'
 local renderWindow          = imgui.new.bool(false)
 local mafiaWars             = {}
 local ghettoWars            = {}
+local isSpectate            = false
 local aligns                = {u8"Автоматическое", u8"Слева", u8"По центру", u8"Справа"}
 local ImAligns              = imgui.new['const char*'][#aligns](aligns)
 local tab                   = 1
 local lastDialogWasActive   = 0
 local mafiaPosEdit          = false
 local capturePosEdit        = false
-local isCaptureChecked      = false
-local isMafiaChecked        = false
 local currentFlooderType    = nil
 local theme_list            = {u8"Классика", u8"Серая"}
 local ImThemeList           = imgui.new['const char*'][#theme_list](theme_list)
@@ -44,7 +43,8 @@ local ini = inicfg.load({
         border      = false,
         italics     = false,
         align       = 1,
-        delay       = 5
+        delay       = 5,
+        hideInSpec  = false
     },
     captureSettings = {
         enabled     = true,
@@ -57,7 +57,8 @@ local ini = inicfg.load({
         border      = false,
         italics     = false,
         align       = 1,
-        delay       = 5
+        delay       = 5,
+        hideInSpec  = false
     },
     mimgui = {
         style       = 0
@@ -76,7 +77,8 @@ local settings = {
         border      = imgui.new.bool(ini.mafiaSettings.border),
         italics     = imgui.new.bool(ini.mafiaSettings.italics), 
         align       = imgui.new.int(ini.mafiaSettings.align), 
-        delay       = imgui.new.int(ini.mafiaSettings.delay)
+        delay       = imgui.new.int(ini.mafiaSettings.delay),
+        hideInSpec  = imgui.new.bool(ini.mafiaSettings.hideInSpec)
     },
     capture = {
         enable      = imgui.new.bool(ini.captureSettings.enabled),
@@ -87,7 +89,8 @@ local settings = {
         border      = imgui.new.bool(ini.captureSettings.border),
         italics     = imgui.new.bool(ini.captureSettings.italics),
         align       = imgui.new.int(ini.captureSettings.align), 
-        delay       = imgui.new.int(ini.captureSettings.delay)
+        delay       = imgui.new.int(ini.captureSettings.delay),
+        hideInSpec  = imgui.new.bool(ini.captureSettings.hideInSpec)
     },
     mimgui = {
         style       = imgui.new.int(ini.mimgui.style)
@@ -115,6 +118,7 @@ function save()
     ini.mafiaSettings.italics       = settings.mafia.italics[0]
     ini.mafiaSettings.align         = settings.mafia.align[0]
     ini.mafiaSettings.delay         = settings.mafia.delay[0]
+    ini.mafiaSettings.hideInSpec    = settings.mafia.hideInSpec[0]
     ini.mafiaSettings.x             = pos.mafia.x
     ini.mafiaSettings.y             = pos.mafia.y
 
@@ -127,6 +131,7 @@ function save()
     ini.captureSettings.italics     = settings.capture.italics[0]
     ini.captureSettings.align       = settings.capture.align[0]
     ini.captureSettings.delay       = settings.capture.delay[0]
+    ini.captureSettings.hideInSpec    = settings.capture.hideInSpec[0]
     ini.captureSettings.x           = pos.capture.x
     ini.captureSettings.y           = pos.capture.y
 
@@ -221,6 +226,8 @@ imgui.OnFrame(function() return renderWindow[0] and not isGamePaused() end, func
             if imgui.BeginChild('Child', imgui.ImVec2(-1, 280), true) then
                 if tab == 1 then
                     if imgui.Checkbox(u8'Включено', settings.mafia.enable) then save() end
+                    imgui.SameLine()
+                    if imgui.Checkbox(u8'Скрытие в реконе', settings.mafia.hideInSpec) then save() end
                     if imgui.InputInt(u8'Кулдаун (мин)', settings.mafia.delay) then save() end
 
                     imgui.Text(u8'Настройки шрифта')
@@ -235,6 +242,8 @@ imgui.OnFrame(function() return renderWindow[0] and not isGamePaused() end, func
                     if imgui.Button(u8'Позиция', imgui.ImVec2(-1, -1)) then renderWindow[0] = not renderWindow[0] mafiaPosEdit = not mafiaPosEdit end
                 elseif tab == 2 then    
                     if imgui.Checkbox(u8'Включено', settings.capture.enable) then save() end
+                    imgui.SameLine()
+                    if imgui.Checkbox(u8'Скрытие в реконе', settings.capture.hideInSpec) then save() end
                     if imgui.InputInt(u8'Кулдаун (мин)', settings.capture.delay) then save() end
                     
                     imgui.Text(u8'Настройки шрифта')
@@ -330,9 +339,17 @@ function sampev.onShowDialog(dialogId, style, title, button1, button2, text)
     return {dialogId, style, title, button1, button2, text}
 end
 
+function sampev.onTogglePlayerSpectating(state)
+    isSpectate = state
+end
+
 function mafiaRender()
-    if not isPauseMenuActive() then
+    if not isPauseMenuActive() then        
         local x, y = pos.mafia.x, pos.mafia.y
+
+        if settings.mafia.hideInSpec[0] and isSpectate then
+            return
+        end
 
         renderFontDrawTextAlign(mafiaFont, "Забитые стрелы:", x, y - 15, 0xFFFFFFFF, settings.mafia.align[0])
         if #mafiaWars ~= 0 then
@@ -350,6 +367,10 @@ function captureRender()
     if not isPauseMenuActive() then
         local x, y = pos.capture.x, pos.capture.y
 
+        if settings.capture.hideInSpec[0] and isSpectate then
+            return
+        end
+
         renderFontDrawTextAlign(captureFont, "Забитые капты:", x, y - 15, 0xFFFFFFFF, settings.capture.align[0])
         if #ghettoWars ~= 0 then
             for k, v in ipairs(ghettoWars) do
@@ -366,16 +387,14 @@ end
 function mafiaFlooder() 
     while true do 
         wait(0)
-        if settings.mafia.enable then
-            if sampIsLocalPlayerSpawned() and not isGamePaused() and not isCursorActive() then
-                while (os.clock() - lastDialogWasActive) < 10.00 do wait(0) end
-                
-                while currentFlooderType do wait(0) end
-                currentFlooderType = "mafia"
-                
-                sampSendChat("/apanel")
-                wait(settings.mafia.delay[0] * 60 * 1000)
-            end
+        if sampIsLocalPlayerSpawned() and not isGamePaused() and not isCursorActive() then
+            while (os.clock() - lastDialogWasActive) < 10.00 do wait(0) end
+            
+            while currentFlooderType do wait(0) end
+            currentFlooderType = "mafia"
+            
+            sampSendChat("/apanel")
+            wait(settings.mafia.delay[0] * 60 * 1000)
         end
     end
 end
@@ -383,16 +402,14 @@ end
 function captureFlooder() 
     while true do 
         wait(0)
-        if settings.capture.enable then
-            if sampIsLocalPlayerSpawned() and not isGamePaused() and not isCursorActive() then
-                while (os.clock() - lastDialogWasActive) < 10.00 do wait(0) end
-                
-                while currentFlooderType do wait(0) end
-                currentFlooderType = "capture"
-                
-                sampSendChat("/apanel")
-                wait(settings.capture.delay[0] * 60 * 1000)
-            end
+        if sampIsLocalPlayerSpawned() and not isGamePaused() and not isCursorActive() then
+            while (os.clock() - lastDialogWasActive) < 10.00 do wait(0) end
+            
+            while currentFlooderType do wait(0) end
+            currentFlooderType = "capture"
+            
+            sampSendChat("/apanel")
+            wait(settings.capture.delay[0] * 60 * 1000)
         end
     end
 end
