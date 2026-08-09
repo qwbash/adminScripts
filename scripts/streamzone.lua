@@ -1,8 +1,11 @@
-local imgui = require('mimgui')
-local encoding = require('encoding')
-local wm = require('lib.windows.message')
-local inicfg = require 'inicfg'
-local ffi = require('ffi')
+local cjc = require("carbJsonConfig")
+local imgui = require("mimgui")
+local encoding = require("encoding")
+local wm = require("lib.windows.message")
+local sampev = require("lib.samp.events")
+local ffi = require("ffi")
+local fa = require("fAwesome6_solid")
+local vk = require("vkeys")
 
 encoding.default = 'CP1251'
 u8 = encoding.UTF8
@@ -34,169 +37,138 @@ local orgColor = {
     [0016777215] = "Неизвестно"
 }
 
-local directIni = "streamzone.ini"
-local config = inicfg.load({
-    streamZoneSettings = {
-        enable = false,
-        x = 1000,
-        y = 1000,
-        lines = 20,
-        font = 'Arial',
-        font_size = 12,
-        bold = false,
-        shadow = false,
-        border = false,
-        italics = false,
-        org = false,
-        speed = false,
-        dist = false,
-        align = 0,
-        normalTextColor = 0xFF8e9c96,
-        warnTextColor = 0xFFa83232,
-        headerTextColor = 0xFFFFFFFF
+local configPath = "config\\streamzone.json"
+local config = {
+    streamzone = {
+        enable          = imgui.new.bool(false),
+        x               = 1000,
+        y               = 1000,
+        lines           = imgui.new.int(20),
+        font            = imgui.new.char[128]('Arial'),
+        font_size       = imgui.new.int(12),
+        flag            = 0,
+        org             = imgui.new.bool(false),
+        speed           = imgui.new.bool(false),
+        dist            = imgui.new.bool(false),
+        align           = imgui.new.int(0),
+        hideInSpec      = imgui.new.bool(false),
+        sort            = imgui.new.int(0),
+        normalTextColor = imgui.new.float[4](0.5569, 0.6118, 0.5882, 1.0),
+        warnTextColor   = imgui.new.float[4](0.6588, 0.1961, 0.1961, 1.0),
+        headerTextColor = imgui.new.float[4](1.0, 1.0, 1.0, 1.0)
     },
     mimgui = {
-        style = 0
+        style = imgui.new.int(1)
     }
     
-}, directIni)
-inicfg.save(config, directIni)
-
-local streamZone = {
-    enable = imgui.new.bool(config.streamZoneSettings.enable),
-    lines = imgui.new.int(config.streamZoneSettings.lines),
-    font = imgui.new.char[128](config.streamZoneSettings.font),
-    font_size = imgui.new.int(config.streamZoneSettings.font_size),
-    bold = imgui.new.bool(config.streamZoneSettings.bold),
-    shadow = imgui.new.bool(config.streamZoneSettings.shadow),
-    border = imgui.new.bool(config.streamZoneSettings.border),
-    italics = imgui.new.bool(config.streamZoneSettings.italics),
-    org = imgui.new.bool(config.streamZoneSettings.org),
-    speed = imgui.new.bool(config.streamZoneSettings.speed),
-    dist = imgui.new.bool(config.streamZoneSettings.dist),
-    align = imgui.new.int(config.streamZoneSettings.align),
-    normalTextColor = imgui.new.int(config.streamZoneSettings.normalTextColor),
-    warnTextColor = imgui.new.int(config.streamZoneSettings.warnTextColor),
-    headerTextColor = imgui.new.int(config.streamZoneSettings.headerTextColor),
-
-    style = imgui.new.int(config.mimgui.style)
 }
+cjc.load(configPath, config)
 
-local streamPos = {
-    x = config.streamZoneSettings.x,
-    y = config.streamZoneSettings.y
-}
-
-function explode_argb(argb)
-    local a = bit.band(bit.rshift(argb, 24), 0xFF)
-    local r = bit.band(bit.rshift(argb, 16), 0xFF)
-    local g = bit.band(bit.rshift(argb, 8), 0xFF)
-    local b = bit.band(argb, 0xFF)
-    return a, r, g, b
-end
-
-function save()
-    config.streamZoneSettings.enable = streamZone.enable[0]
-    config.streamZoneSettings.lines = streamZone.lines[0]
-    config.streamZoneSettings.font = ffi.string(streamZone.font)
-    config.streamZoneSettings.font_size = streamZone.font_size[0]
-    config.streamZoneSettings.bold = streamZone.bold[0]
-    config.streamZoneSettings.shadow = streamZone.shadow[0]
-    config.streamZoneSettings.border = streamZone.border[0]
-    config.streamZoneSettings.italics = streamZone.italics[0]
-    config.streamZoneSettings.org = streamZone.org[0]
-    config.streamZoneSettings.speed = streamZone.speed[0]
-    config.streamZoneSettings.dist = streamZone.dist[0]
-    config.streamZoneSettings.align = streamZone.align[0]
-    config.streamZoneSettings.headerTextColor = streamZone.headerTextColor[0]
-    config.streamZoneSettings.normalTextColor = streamZone.normalTextColor[0]
-    config.streamZoneSettings.warnTextColor = streamZone.warnTextColor[0]
-    config.streamZoneSettings.x = streamPos.x
-    config.streamZoneSettings.y = streamPos.y
-
-    config.mimgui.style = streamZone.style[0]
-    inicfg.save(config, directIni)
-end
-
-colorPicker = {}
-
-setmetatable(colorPicker, {
-	__call = function(_, color)
-		local a, r, g, b = explode_argb(color)
-		return imgui.new.float[4](r / 255, g / 255, b / 255, a / 255)
-	end
-})
-
-local headerColor = colorPicker(streamZone.headerTextColor[0])
-local normalTextColor = colorPicker(streamZone.normalTextColor[0])
-local warnTextColor = colorPicker(streamZone.warnTextColor[0])
+local renderWindow = imgui.new.bool(false)
+local streamPosEdit = false
 local aligns = {u8"Автоматическое", u8"Слева", u8"По центру", u8"Справа"}
-local ImAligns = imgui.new['const char*'][#aligns](aligns)
+local sorts = {u8"В порядке убывания", u8"В порядке возрастания"}
 local theme_list = {u8"Классика", u8"Серая"}
+local ImAligns = imgui.new['const char*'][#aligns](aligns)
+local ImSorts = imgui.new['const char*'][#sorts](sorts)
 local ImThemeList = imgui.new['const char*'][#theme_list](theme_list)
+local font_flags = {
+	shadow = 8,
+	strikeout = 32,
+	underline = 16,
+	border = 4,
+	italic = 2,
+	bold = 1,
+	none = 0
+}
 
 function updateFont()
     if font then
         renderReleaseFont(font)
     end
-    streamZoneFont = renderCreateFont(ffi.string(streamZone.font), streamZone.font_size[0], (streamZone.bold[0] and 1 or 0) + (streamZone.italics[0] and 2 or 0) + (streamZone.border[0] and 4 or 0) + (streamZone.shadow[0] and 8 or 0))
+    streamZoneFont = renderCreateFont(ffi.string(config.streamzone.font), config.streamzone.font_size[0], config.streamzone.flag)
 end
 updateFont()
 
-local renderWindow = imgui.new.bool(false)
-local tab = 1
-local streamPosEdit = false
-
 imgui.OnInitialize(function()
     imgui.GetIO().IniFilename = nil
-    theme(streamZone.style[0])
+    fa.Init()
+    theme(config.mimgui.style[0])
 end)
 
 imgui.OnFrame(function() return renderWindow[0] end, function(player)
         local resX, resY = getScreenResolution()
-        local sizeX, sizeY = 490, 530
         imgui.SetNextWindowPos(imgui.ImVec2(resX / 2, resY / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
-        imgui.SetNextWindowSize(imgui.ImVec2(sizeX, sizeY), imgui.Cond.FirstUseEver)
+        imgui.SetNextWindowSize(imgui.ImVec2(490, 440), imgui.Cond.FirstUseEver)
         if imgui.Begin(u8'Чекер зоны стрима', renderWindow, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoResize) then
-            if imgui.BeginChild('Child', imgui.ImVec2(-1, 470), true) then
-                if tab == 1 then
-                    if imgui.Checkbox(u8(string.format("Состояние - [%s]", streamZone.enable[0] and "Включен" or "Выключен")), streamZone.enable) then save() end                 
-                    if imgui.InputInt(u8'Строки', streamZone.lines) then updateFont() save() end
-                    imgui.Separator()
-                    imgui.Text(u8'Настройки шрифта')
-                    if imgui.InputText(u8'Название шрифта', streamZone.font, 128) then updateFont() save() end
-                    if imgui.InputInt(u8'Размер шрифта', streamZone.font_size) then updateFont() save() end
-                    if imgui.Checkbox(u8'Жирный', streamZone.bold) then updateFont() save() end
-                    if imgui.Checkbox(u8'Тень', streamZone.shadow) then updateFont() save() end
-                    if imgui.Checkbox(u8'Обводка', streamZone.border) then updateFont() save() end
-                    if imgui.Checkbox(u8'Италик', streamZone.italics) then updateFont() save() end
-                    imgui.Separator()
-                    imgui.Text(u8"Настройки цвета")
-                    if imgui.ColorEdit4(u8"Цвет заголовка", headerColor) then
-                        streamZone.headerTextColor[0] = rgba_to_argb(headerColor[0], headerColor[1], headerColor[2], headerColor[3])
-                        save()
-                    end
-                    if imgui.ColorEdit4(u8"Цвет игроков >10 уровня", normalTextColor) then
-                        streamZone.normalTextColor[0] = rgba_to_argb(normalTextColor[0], normalTextColor[1], normalTextColor[2], normalTextColor[3])
-                        save()
-                    end
-                    if imgui.ColorEdit4(u8"Цвет игроков <10 уровня", warnTextColor) then
-                        streamZone.warnTextColor[0] = rgba_to_argb(warnTextColor[0], warnTextColor[1], warnTextColor[2], warnTextColor[3])
-                        save()
-                    end                    
-                    imgui.Separator()
-                    imgui.Text(u8'Настройки инфы')
-                    if imgui.Checkbox(u8'Отображение организации', streamZone.org) then updateFont() save() end 
-                    if imgui.Checkbox(u8'Отображение скорости', streamZone.speed) then updateFont() save() end
-                    if imgui.Checkbox(u8'Отображение расстояния', streamZone.dist) then updateFont() save() end
-                    imgui.Separator()
-                    if imgui.Combo(u8'Выравнивание', streamZone.align, ImAligns, #aligns) then save() end
-                    imgui.Separator()                    
-                    if imgui.Button(u8'Позиция', imgui.ImVec2(-1, -1)) then
-                        renderWindow[0] = not renderWindow[0] 
-                        streamPosEdit = not streamPosEdit 
-                    end
-                end            
+            if imgui.BeginChild('Child', imgui.ImVec2(-1, 380), true) then
+                if imgui.Checkbox(u8(string.format("Состояние - [%s]", config.streamzone.enable[0] and "Включен" or "Выключен")), config.streamzone.enable) then config() end                 
+                imgui.SameLine()
+                if imgui.Checkbox(u8"Скрывать в реконе", config.streamzone.hideInSpec) then config() end
+                if imgui.InputInt(u8'Строки', config.streamzone.lines) then updateFont() config() end
+                imgui.Separator()
+                imgui.Text(u8"Настройка шрифта")
+                imgui.PushItemWidth(180)
+                if imgui.InputText(u8'##Название шрифта', config.streamzone.font, 128) then updateFont() config() end
+                imgui.PopItemWidth()
+                imgui.SameLine()
+                imgui.PushItemWidth(85)
+                if imgui.InputInt(u8'##Размер шрифта', config.streamzone.font_size) then updateFont() config() end
+                imgui.SameLine()
+                if imgui.Button(fa.ARROWS_UP_DOWN_LEFT_RIGHT, imgui.ImVec2(53.75, 20)) then renderWindow[0] = not renderWindow[0] streamPosEdit = not streamPosEdit end
+                imgui.PopItemWidth()
+                local bold_int = font_flags.bold
+                local bold_flag = bit.band(config.streamzone.flag, bold_int) == bold_int
+
+                if imgui.StatusButton(bold_flag, fa.BOLD, imgui.ImVec2(25, 25)) then
+                    config.streamzone.flag = config.streamzone.flag + (bold_flag and -bold_int or bold_int)
+                    config()
+                    updateFont()
+                end
+                imgui.SameLine() 
+                local border_int = font_flags.border
+                local border_flag = bit.band(config.streamzone.flag, border_int) == border_int
+
+                if imgui.StatusButton(border_flag, fa.SQUARE, imgui.ImVec2(25, 25)) then
+                    config.streamzone.flag = config.streamzone.flag + (border_flag and -border_int or border_int)
+                    config()
+                    updateFont()
+                end
+                imgui.SameLine()
+                local italic_int = font_flags.italic
+                local italic_flag = bit.band(config.streamzone.flag, italic_int) == italic_int
+
+                if imgui.StatusButton(italic_flag, fa.ITALIC, imgui.ImVec2(25, 25)) then
+                    config.streamzone.flag = config.streamzone.flag + (italic_flag and -italic_int or italic_int)
+                    config()
+                    updateFont()
+                end
+                imgui.SameLine()
+                local shadow_int = font_flags.shadow
+                local shadow_flag = bit.band(config.streamzone.flag, shadow_int) == shadow_int
+
+                if imgui.StatusButton(shadow_flag, fa.EYE_LOW_VISION, imgui.ImVec2(25, 25)) then
+                    config.streamzone.flag = config.streamzone.flag + (shadow_flag and -shadow_int or shadow_int)
+                    config()
+                    updateFont()
+                end
+                imgui.Separator()
+                imgui.PushItemWidth(170)
+                if imgui.Combo(u8'Сортировка по уровню', config.streamzone.sort, ImSorts, #sorts) then config() end
+                imgui.PopItemWidth()                
+                imgui.PushItemWidth(125)
+                if imgui.Combo(u8'Выравнивание', config.streamzone.align, ImAligns, #aligns) then config() end
+                imgui.PopItemWidth()
+                imgui.Separator()
+                imgui.Text(u8"Настройки цвета")
+                if imgui.ColorEdit4(u8"Цвет заголовка", config.streamzone.headerTextColor) then config() end
+                if imgui.ColorEdit4(u8"Цвет игроков >10 уровня", config.streamzone.normalTextColor) then config() end
+                if imgui.ColorEdit4(u8"Цвет игроков <10 уровня", config.streamzone.warnTextColor) then config() end                    
+                imgui.Separator()
+                imgui.Text(u8'Настройки инфы')
+                if imgui.Checkbox(u8'Отображение организации', config.streamzone.org) then config() end 
+                if imgui.Checkbox(u8'Отображение скорости', config.streamzone.speed) then config() end
+                if imgui.Checkbox(u8'Отображение расстояния', config.streamzone.dist) then config() end    
                 imgui.EndChild()
             end
             imgui.TextWrapped(u8'Источник:')
@@ -205,9 +177,9 @@ imgui.OnFrame(function() return renderWindow[0] end, function(player)
             imgui.SameLine()
             imgui.SetCursorPosX(310)
             imgui.PushItemWidth(100)
-            if imgui.Combo(u8"Тема окна", streamZone.style, ImThemeList, #theme_list) then
-                theme(streamZone.style[0])
-                save()
+            if imgui.Combo(u8"Тема окна", config.mimgui.style, ImThemeList, #theme_list) then
+                theme(config.mimgui.style[0])
+                config()
             end
             imgui.PopItemWidth()                   
             imgui.End()
@@ -257,11 +229,11 @@ end
 
 function onWindowMessage(msg, wparam, lparam)
     if wparam == 27 then
-        if renderWindow[0] or renderWindow[0] then
+        if renderWindow[0] then
             if msg == wm.WM_KEYDOWN then
                 consumeWindowMessage(true, false)
             end
-            if msg == wm.WM_KEYUP then
+            if msg == wm.WM_KEYUP and not sampIsChatInputActive() then
                 renderWindow[0] = false
             end
         end
@@ -271,37 +243,53 @@ end
 function main()
     while not isSampAvailable() do wait(0) end
 
+    RAK_CLIENT = sampGetRakclientInterface()
+
     sampRegisterChatCommand('szone', function()
         renderWindow[0] = not renderWindow[0]
     end)
 
-    sampRegisterChatCommand('ss', function(arg)
-        sampAddChatMessage(sampGetPlayerColor(arg), -1)
-    end)
     while true do
         wait(0)
 
-        if streamZone.enable[0] then
+        local is_connected_now = sampIsLocalPlayerConnected()
+
+		if IS_CONNECTED ~= is_connected_now then
+			IS_CONNECTED = is_connected_now
+
+			onConnectStateChanged(IS_CONNECTED)
+		end
+
+        if config.streamzone.enable[0] then
             streamzone()
 
             if streamPosEdit then
                 showCursor(true, true)
-                streamPos.x, streamPos.y = getCursorPos()
+                config.streamzone.x, config.streamzone.y = getCursorPos()
 
                 if wasKeyPressed(0x01) then
                     streamPosEdit = not streamPosEdit
                     renderWindow[0] = not renderWindow[0]
                     showCursor(false, false)
-                    save()
+                    config()
                 end
             end
         end
     end
 end
 
+function sampev.onTogglePlayerSpectating(state)
+    isSpectate = state
+end
+
 function streamzone()
     if not isPauseMenuActive() then
-        local x, y = streamPos.x, streamPos.y
+        if config.streamzone.hideInSpec[0] and isSpectate then
+            return
+        end
+
+        local x, y = config.streamzone.x, config.streamzone.y
+        local fontHeight = renderGetFontDrawHeight(streamZoneFont)
         local players = {}
 
         for _, v in pairs(getAllChars()) do
@@ -323,13 +311,17 @@ function streamzone()
             end
         end
 
-        renderFontDrawTextAlign(streamZoneFont, string.format("Зона стрима[Игроков: %d]:", #players), x, y - 15, streamZone.headerTextColor[0], streamZone.align[0])
+        renderFontDrawTextAlign(streamZoneFont, string.format("Зона стрима[Игроков: %d]:", #players), x, y - fontHeight, Float4ToU32(config.streamzone.headerTextColor), config.streamzone.align[0])
 
         table.sort(players, function(a, b)
-            return a.lvl < b.lvl
+            if config.streamzone.sort[0] == 0 then
+                return a.lvl > b.lvl
+            elseif config.streamzone.sort[0] == 1 then
+                return a.lvl < b.lvl
+            end
         end)
 
-        for i = #players - streamZone.lines[0] + 1, #players do
+        for i = #players - config.streamzone.lines[0] + 1, #players do
             if players[i] ~= nil then
                 if players[i].lvl < 10 then
                     renderFontDrawTextAlign(
@@ -338,13 +330,13 @@ function streamzone()
                             players[i].nick,
                             players[i].id,
                             players[i].lvl,
-                            streamZone.org[0] and (" [" .. players[i].org .. "]") or "",
-                            streamZone.speed[0] and (("- %0.1f km/h"):format(players[i].speed)) or "",
-                            streamZone.dist[0] and (("- %0.1f m"):format(players[i].distance)) or ""
+                            config.streamzone.org[0] and (" [" .. players[i].org .. "]") or "",
+                            config.streamzone.speed[0] and (("- %0.1f km/h"):format(players[i].speed)) or "",
+                            config.streamzone.dist[0] and (("- %0.1f m"):format(players[i].distance)) or ""
                         ),
                         x, y,
-                        streamZone.warnTextColor[0],
-                        streamZone.align[0]
+                        Float4ToU32(config.streamzone.warnTextColor),
+                        config.streamzone.align[0]
                     )
                 else
                     renderFontDrawTextAlign(
@@ -353,32 +345,32 @@ function streamzone()
                             players[i].nick,
                             players[i].id,
                             players[i].lvl,
-                            streamZone.org[0] and (" [" .. players[i].org .. "]") or "",
-                            streamZone.speed[0] and ((" - %0.1f km/h"):format(players[i].speed)) or "",
-                            streamZone.dist[0] and ((" - %0.1f m"):format(players[i].distance)) or ""
+                            config.streamzone.org[0] and (" [" .. players[i].org .. "]") or "",
+                            config.streamzone.speed[0] and ((" - %0.1f km/h"):format(players[i].speed)) or "",
+                            config.streamzone.dist[0] and ((" - %0.1f m"):format(players[i].distance)) or ""
                         ),
                         x, y,
-                        streamZone.normalTextColor[0],
-                        streamZone.align[0]
+                        Float4ToU32(config.streamzone.normalTextColor),
+                        config.streamzone.align[0]
                     )
                 end
-                y = y + 15
+                y = y + fontHeight
             end
         end
     end
 end
 
-function rgba_to_argb(r, g, b, a)
-    local A = math.floor(a * 255 + 0.5)
-    local R = math.floor(r * 255 + 0.5)
-    local G = math.floor(g * 255 + 0.5)
-    local B = math.floor(b * 255 + 0.5)
+function Float4ToU32(col)
+    local r = math.floor(col[0] * 255 + 0.5)
+    local g = math.floor(col[1] * 255 + 0.5)
+    local b = math.floor(col[2] * 255 + 0.5)
+    local a = math.floor(col[3] * 255 + 0.5)
 
     return bit.bor(
-        bit.lshift(A, 24),
-        bit.lshift(R, 16),
-        bit.lshift(G, 8),
-        B
+        bit.lshift(a, 24),
+        bit.lshift(r, 16),
+        bit.lshift(g, 8),
+        b
     )
 end
 
@@ -401,6 +393,56 @@ function renderFontDrawTextAlign(font, text, x, y, color, align)
     if align == 3 then -- справа
         renderFontDrawText(font, text, x - renderGetFontDrawTextLength(font, text), y, color)
     end
+end
+
+function onConnectStateChanged(state)
+	if state then
+        return
+	else
+		isSpectate = false
+	end
+end
+
+local pRakClient__IsConnected
+
+function sampIsLocalPlayerConnected()
+	local status, err = pcall(function()
+		if RAK_CLIENT == 0 then
+			return false
+		end
+
+		if not pRakClient__IsConnected then
+			pRakClient__IsConnected = sampGetRakclientFuncAddressByIndex(18)
+		end
+
+		return callMethod(pRakClient__IsConnected, RAK_CLIENT, 1, 0, RAK_CLIENT) == 1
+	end)
+
+	return status and err or false
+end
+
+function imgui.StatusButton(status, ...)
+	local button
+
+	if status then
+        imgui.PushStyleColor(imgui.Col.Button, imgui.GetStyle().Colors[imgui.Col.CheckMark])
+        imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.GetStyle().Colors[imgui.Col.CheckMark])
+        imgui.PushStyleColor(imgui.Col.ButtonActive, imgui.GetStyle().Colors[imgui.Col.CheckMark])
+
+		button = imgui.Button(...)
+
+		imgui.PopStyleColor(3)
+	else
+		imgui.PushStyleColor(imgui.Col.Button, imgui.GetStyle().Colors[imgui.Col.FrameBg])
+		imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.GetStyle().Colors[imgui.Col.FrameBg])
+		imgui.PushStyleColor(imgui.Col.ButtonActive, imgui.GetStyle().Colors[imgui.Col.FrameBg])
+
+		button = imgui.Button(...)
+
+		imgui.PopStyleColor(3)
+	end
+
+	return button
 end
 
 function theme(id)

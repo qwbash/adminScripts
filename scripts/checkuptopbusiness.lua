@@ -16,7 +16,7 @@ u8                          = encoding.UTF8
 local configPath = "config/checkupbiz.json"
 local config = {
     mimgui = {
-        style = 1
+        style = imgui.new.int(1)
     },
     bizIds = {
         0, 1, 2, 7, 19, 20, 21, 23, 25, 28, 29, 31, 42, 48, 58, 59, 65, 66, 67,
@@ -34,7 +34,6 @@ local fuckArzDevelopers = {
     ["2632.2126464844 1184.82421875 10.820300102234"] = "[LV] Радиостанция",
     ["-1964.3048095703 463.46530151367 35.171901702881"] = "[SF] Радиостанция"
 }
-local bizIds                = {}
 local checkedBiz            = {}
 local orgs                  = {}
 local checkBizState         = false
@@ -46,7 +45,6 @@ local tab                   = 1
 local checkFamily           = ""
 local WinState              = imgui.new.bool()
 local bizInputText          = imgui.new.char[4096](table.concat(config.bizIds, ", "))
-local selected_theme        = imgui.new.int(config.mimgui.style)
 local theme_list            = {u8"Классика", u8"Серая"}
 local ImThemeList           = imgui.new['const char*'][#theme_list](theme_list)
 
@@ -55,9 +53,6 @@ function main()
     
     sampRegisterChatCommand('ccheck', function() WinState[0] = not WinState[0] end)
 
-    if not doesFileExist(configPath) then
-        cjc.save(configPath, config)
-    end
     
     while true do wait(0) 
         if sampIsDialogActive() then
@@ -68,7 +63,7 @@ end
 
 imgui.OnInitialize(function()
     imgui.GetIO().IniFilename = nil
-    theme(selected_theme[0])
+    theme(config.mimgui.style[0])
 end)
 
 imgui.OnFrame(function() return WinState[0] end, function(player)
@@ -209,15 +204,14 @@ imgui.OnFrame(function() return WinState[0] end, function(player)
                     imgui.PopItemWidth()
                     imgui.SameLine()
                     if imgui.Button(u8"Сохранить список бизнесов") then
-                        bizIds = {}
+                        local bizIds = {}
                         idText = ffi.string(bizInputText)
                         for num in idText:gmatch("%d+") do
                             table.insert(bizIds, tonumber(num))
                         end
                         
                         config.bizIds = bizIds
-                        cjc.save(configPath, config)
-                        cjc.load(configPath, config)
+                        config()
                     end
                     imgui.SameLine()
                     imgui.Text(u8"Список бизнесов")
@@ -232,10 +226,9 @@ imgui.OnFrame(function() return WinState[0] end, function(player)
                     imgui.Link("https://github.com/syyaaxxlocker/adminScripts", "https://github.com/syyaaxxlocker/adminScripts")
                     imgui.SetCursorPosX(413)
                     imgui.PushItemWidth(100)
-                    if imgui.Combo(u8"Тема", selected_theme, ImThemeList, #theme_list) then
-                        theme(selected_theme[0])
-                        config.mimgui.style = selected_theme[0]
-                        cjc.save(configPath, config)
+                    if imgui.Combo(u8"Тема", config.mimgui.style, ImThemeList, #theme_list) then
+                        theme(config.mimgui.style[0])
+                        config()
                     end
                     imgui.PopItemWidth()
                 end

@@ -1,29 +1,36 @@
-script_properties('work-in-pause')
-
+local cjc                   = require("carbJsonConfig")
 local imgui                 = require('mimgui')
 local encoding              = require('encoding')
 local sampev                = require('lib.samp.events')
 local ffi                   = require('ffi')
-local inicfg                = require('inicfg')
 local wm                    = require('lib.windows.message')
+local fa                    = require('fAwesome6_solid')
 
 encoding.default            = 'CP1251'
 u8                          = encoding.UTF8
 
-local directIni             = 'warsRender.ini'
 local renderWindow          = imgui.new.bool(false)
+local tab                   = 1
+local lastDialogWasActive   = 0
 local mafiaWars             = {}
 local ghettoWars            = {}
 local isSpectate            = false
-local aligns                = {u8"Автоматическое", u8"Слева", u8"По центру", u8"Справа"}
-local ImAligns              = imgui.new['const char*'][#aligns](aligns)
-local tab                   = 1
-local lastDialogWasActive   = 0
 local mafiaPosEdit          = false
 local capturePosEdit        = false
 local currentFlooderType    = nil
-local theme_list            = {u8"Классика", u8"Серая"}
-local ImThemeList           = imgui.new['const char*'][#theme_list](theme_list)
+local aligns                = {u8"Автоматическое", u8"Слева", u8"По центру", u8"Справа"}
+local themes                = {u8"Классика", u8"Серая"}
+local ImAligns              = imgui.new['const char*'][#aligns](aligns)
+local ImThemeList           = imgui.new['const char*'][#themes](themes)
+local font_flags = {
+	shadow = 8,
+	strikeout = 32,
+	underline = 16,
+	border = 4,
+	italic = 2,
+	bold = 1,
+	none = 0
+}
 
 ffi.cdef[[
     typedef struct {int x; int y;} POINT;
@@ -31,121 +38,43 @@ ffi.cdef[[
     int GetCursorInfo(PCURSORINFO pci);
 ]]
 
-local ini = inicfg.load({
-    mafiaSettings = {
-        enabled     = true,
+local configPath = "config\\warrender.json"
+local config = {
+    mimgui = {
+        style = imgui.new.int(1)
+    },
+    mafiaRender = {
+        enabled     = imgui.new.bool(false),
         x           = 1000,
         y           = 1000,
-        font        = 'Arial',
-        font_size   = 12,
-        bold        = false,
-        shadow      = false,
-        border      = false,
-        italics     = false,
-        align       = 1,
-        delay       = 5,
-        hideInSpec  = false
+        font        = imgui.new.char[128]('Arial'),
+        font_size   = imgui.new.int(12),
+        flag        = 0,
+        align       = imgui.new.int(1),
+        delay       = imgui.new.int(5),
+        hideInSpec  = imgui.new.bool(false)
     },
-    captureSettings = {
-        enabled     = true,
+    captureRender = {
+        enabled     = imgui.new.bool(false),
         x           = 1000,
         y           = 1000,
-        font        = 'Arial',
-        font_size   = 12,
-        bold        = false,
-        shadow      = false,
-        border      = false,
-        italics     = false,
-        align       = 1,
-        delay       = 5,
-        hideInSpec  = false
-    },
-    mimgui = {
-        style       = 0
-    }
-}, directIni)
-
-inicfg.save(ini, directIni)
-
-local settings = {
-    mafia = {
-        enable      = imgui.new.bool(ini.mafiaSettings.enabled),
-        font        = imgui.new.char[128](ini.mafiaSettings.font),
-        font_size   = imgui.new.int(ini.mafiaSettings.font_size),
-        bold        = imgui.new.bool(ini.mafiaSettings.bold),
-        shadow      = imgui.new.bool(ini.mafiaSettings.shadow),
-        border      = imgui.new.bool(ini.mafiaSettings.border),
-        italics     = imgui.new.bool(ini.mafiaSettings.italics), 
-        align       = imgui.new.int(ini.mafiaSettings.align), 
-        delay       = imgui.new.int(ini.mafiaSettings.delay),
-        hideInSpec  = imgui.new.bool(ini.mafiaSettings.hideInSpec)
-    },
-    capture = {
-        enable      = imgui.new.bool(ini.captureSettings.enabled),
-        font        = imgui.new.char[128](ini.captureSettings.font),
-        font_size   = imgui.new.int(ini.captureSettings.font_size),
-        bold        = imgui.new.bool(ini.captureSettings.bold),
-        shadow      = imgui.new.bool(ini.captureSettings.shadow),
-        border      = imgui.new.bool(ini.captureSettings.border),
-        italics     = imgui.new.bool(ini.captureSettings.italics),
-        align       = imgui.new.int(ini.captureSettings.align), 
-        delay       = imgui.new.int(ini.captureSettings.delay),
-        hideInSpec  = imgui.new.bool(ini.captureSettings.hideInSpec)
-    },
-    mimgui = {
-        style       = imgui.new.int(ini.mimgui.style)
+        font        = imgui.new.char[128]('Arial'),
+        font_size   = imgui.new.int(12),
+        flag        = 0,
+        align       = imgui.new.int(1),
+        delay       = imgui.new.int(5),
+        hideInSpec  = imgui.new.bool(false)
     }
 }
 
-local pos = {
-    mafia = {
-        x = ini.mafiaSettings.x,
-        y = ini.mafiaSettings.y
-    },
-    capture = {
-        x = ini.captureSettings.x,
-        y = ini.captureSettings.y
-    }
-}
-
-function save()
-    ini.mafiaSettings.enabled       = settings.mafia.enable[0]
-    ini.mafiaSettings.font          = ffi.string(settings.mafia.font)
-    ini.mafiaSettings.font_size     = settings.mafia.font_size[0]
-    ini.mafiaSettings.bold          = settings.mafia.bold[0]
-    ini.mafiaSettings.shadow        = settings.mafia.shadow[0]
-    ini.mafiaSettings.border        = settings.mafia.border[0]
-    ini.mafiaSettings.italics       = settings.mafia.italics[0]
-    ini.mafiaSettings.align         = settings.mafia.align[0]
-    ini.mafiaSettings.delay         = settings.mafia.delay[0]
-    ini.mafiaSettings.hideInSpec    = settings.mafia.hideInSpec[0]
-    ini.mafiaSettings.x             = pos.mafia.x
-    ini.mafiaSettings.y             = pos.mafia.y
-
-    ini.captureSettings.enabled     = settings.capture.enable[0]
-    ini.captureSettings.font        = ffi.string(settings.capture.font)
-    ini.captureSettings.font_size   = settings.capture.font_size[0]
-    ini.captureSettings.bold        = settings.capture.bold[0]
-    ini.captureSettings.shadow      = settings.capture.shadow[0]
-    ini.captureSettings.border      = settings.capture.border[0]
-    ini.captureSettings.italics     = settings.capture.italics[0]
-    ini.captureSettings.align       = settings.capture.align[0]
-    ini.captureSettings.delay       = settings.capture.delay[0]
-    ini.captureSettings.hideInSpec    = settings.capture.hideInSpec[0]
-    ini.captureSettings.x           = pos.capture.x
-    ini.captureSettings.y           = pos.capture.y
-
-    ini.mimgui.style                = settings.mimgui.style[0]
-
-    inicfg.save(ini, directIni)
-end
+cjc.load(configPath, config)
 
 function main()
     while not isSampAvailable() do wait(0) end
 
-    sampRegisterChatCommand('wrender', function()
-        renderWindow[0] = not renderWindow[0]
-    end)
+    RAK_CLIENT = sampGetRakclientInterface()
+
+    sampRegisterChatCommand('wrender', function() renderWindow[0] = not renderWindow[0] end)
 
     while not sampIsLocalPlayerSpawned() do wait(0) end
     wait(3000)
@@ -158,34 +87,42 @@ function main()
     		lastDialogWasActive = os.clock()
     	end
 
-        if settings.mafia.enable[0] then
+        local is_connected_now = sampIsLocalPlayerConnected()
+
+		if IS_CONNECTED ~= is_connected_now then
+			IS_CONNECTED = is_connected_now
+
+			onConnectStateChanged(IS_CONNECTED)
+		end
+
+        if config.mafiaRender.enabled[0] then
             mafiaRender()
 
             if mafiaPosEdit then
                 showCursor(true, true)
-                pos.mafia.x, pos.mafia.y = getCursorPos()
+                config.mafiaRender.x, config.mafiaRender.y = getCursorPos()
 
                 if wasKeyPressed(0x01) then
                     mafiaPosEdit = not mafiaPosEdit
                     renderWindow[0] = not renderWindow[0]
                     showCursor(false, false)
-                    save()
+                    config()
                 end
             end
         end
 
-        if settings.capture.enable[0] then
+        if config.captureRender.enabled[0] then
             captureRender()
 
             if capturePosEdit then
                 showCursor(true, true)
-                pos.capture.x, pos.capture.y = getCursorPos()
+                config.captureRender.x, config.captureRender.y = getCursorPos()
 
                 if wasKeyPressed(0x01) then
                     capturePosEdit = not capturePosEdit
                     renderWindow[0] = not renderWindow[0]
                     showCursor(false, false)
-                    save()
+                    config()
                 end
             end
         end
@@ -196,66 +133,151 @@ function updateFont()
     if font then
         renderReleaseFont(font)
     end
-    mafiaFont = renderCreateFont(ffi.string(settings.mafia.font), settings.mafia.font_size[0], (settings.mafia.bold[0] and 1 or 0) + (settings.mafia.italics[0] and 2 or 0) + (settings.mafia.border[0] and 4 or 0) + (settings.mafia.shadow[0] and 8 or 0))
-    captureFont = renderCreateFont(ffi.string(settings.capture.font), settings.capture.font_size[0], (settings.capture.bold[0] and 1 or 0) + (settings.capture.italics[0] and 2 or 0) + (settings.capture.border[0] and 4 or 0) + (settings.capture.shadow[0] and 8 or 0))
+    mafiaFont = renderCreateFont(ffi.string(config.mafiaRender.font), config.mafiaRender.font_size[0], config.mafiaRender.flag)
+    captureFont = renderCreateFont(ffi.string(config.captureRender.font), config.captureRender.font_size[0], config.captureRender.flag)
 end
 updateFont()
 
 imgui.OnInitialize(function()
     imgui.GetIO().IniFilename = nil
-    theme(settings.mimgui.style[0])
+    fa.Init()
+    theme(config.mimgui.style[0])
 end)
 
 imgui.OnFrame(function() return renderWindow[0] and not isGamePaused() end, function(player)
         local resX, resY = getScreenResolution()
-        local sizeX, sizeY = 500, 360
         imgui.SetNextWindowPos(imgui.ImVec2(resX / 2, resY / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
-        imgui.SetNextWindowSize(imgui.ImVec2(sizeX, sizeY), imgui.Cond.FirstUseEver)
+        imgui.SetNextWindowSize(imgui.ImVec2(365, 250), imgui.Cond.FirstUseEver)
         if imgui.Begin(u8'Рендер сражений', renderWindow, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoResize) then
             if imgui.ButtonActivated(tab == 1, u8'Стрелы') then tab = 1 end
             imgui.SameLine()
             if imgui.ButtonActivated(tab == 2, u8'Капты') then tab = 2 end
             imgui.SameLine()
-            imgui.SetCursorPosX(330)
-            imgui.PushItemWidth(125)
-            if imgui.Combo(u8"Тема", settings.mimgui.style, ImThemeList, #theme_list) then
-                theme(settings.mimgui.style[0])
-                save()
+            imgui.Text(fa.CIRCLE_QUESTION)
+            imgui.Tooltip(u8 "Выделено - активно")
+            imgui.SameLine()
+            imgui.SetCursorPosX(230)
+            imgui.PushItemWidth(90)
+            if imgui.Combo(u8"Тема", config.mimgui.style, ImThemeList, #themes) then
+                theme(config.mimgui.style[0])
+                config()
             end
             imgui.PopItemWidth()
-            if imgui.BeginChild('Child', imgui.ImVec2(-1, 280), true) then
+            if imgui.BeginChild('Child', imgui.ImVec2(-1, 165), true) then
                 if tab == 1 then
-                    if imgui.Checkbox(u8'Включено', settings.mafia.enable) then save() end
+                    if imgui.Checkbox(u8(string.format("Состояние - [%s]", config.mafiaRender.enabled[0] and "Включен" or "Выключен")), config.mafiaRender.enabled) then config() end
                     imgui.SameLine()
-                    if imgui.Checkbox(u8'Скрытие в реконе', settings.mafia.hideInSpec) then save() end
-                    if imgui.InputInt(u8'Кулдаун (мин)', settings.mafia.delay) then save() end
-
-                    imgui.Text(u8'Настройки шрифта')
-                    if imgui.InputText(u8'Название шрифта', settings.mafia.font, 128) then updateFont() save() end
-                    if imgui.InputInt(u8'Размер шрифта', settings.mafia.font_size) then updateFont() save() end
-                    if imgui.Checkbox(u8'Жирный', settings.mafia.bold) then updateFont() save() end
-                    if imgui.Checkbox(u8'Тень', settings.mafia.shadow) then updateFont() save() end
-                    if imgui.Checkbox(u8'Обводка', settings.mafia.border) then updateFont() save() end
-                    if imgui.Checkbox(u8'Наклон', settings.mafia.italics) then updateFont() save() end
-                    if imgui.Combo(u8'Выравнивание', settings.mafia.align, ImAligns, #aligns) then save() end
-
-                    if imgui.Button(u8'Позиция', imgui.ImVec2(-1, -1)) then renderWindow[0] = not renderWindow[0] mafiaPosEdit = not mafiaPosEdit end
-                elseif tab == 2 then    
-                    if imgui.Checkbox(u8'Включено', settings.capture.enable) then save() end
+                    if imgui.Checkbox(u8'Скрывать в реконе', config.mafiaRender.hideInSpec) then config() end
+                    imgui.PushItemWidth(210)
+                    if imgui.InputInt(u8'Кулдаун (мин)', config.mafiaRender.delay) then config() end
+                    imgui.PopItemWidth()
+                    imgui.Separator()
+                    imgui.Text(u8"Настройка шрифта")
+                    imgui.PushItemWidth(180)
+                    if imgui.InputText(u8'##Название шрифта', config.mafiaRender.font, 128) then updateFont() config() end
+                    imgui.PopItemWidth()
                     imgui.SameLine()
-                    if imgui.Checkbox(u8'Скрытие в реконе', settings.capture.hideInSpec) then save() end
-                    if imgui.InputInt(u8'Кулдаун (мин)', settings.capture.delay) then save() end
-                    
-                    imgui.Text(u8'Настройки шрифта')
-                    if imgui.InputText(u8'Название шрифта', settings.capture.font, 128) then updateFont() save() end
-                    if imgui.InputInt(u8'Размер шрифта', settings.capture.font_size) then updateFont() save() end
-                    if imgui.Checkbox(u8'Жирный', settings.capture.bold) then updateFont() save() end
-                    if imgui.Checkbox(u8'Тень', settings.capture.shadow) then updateFont() save() end
-                    if imgui.Checkbox(u8'Обводка', settings.capture.border) then updateFont() save() end
-                    if imgui.Checkbox(u8'Наклон', settings.capture.italics) then updateFont() save() end
-                    if imgui.Combo(u8'Выравнивание', settings.capture.align, ImAligns, #aligns) then save() end
+                    imgui.PushItemWidth(85)
+                    if imgui.InputInt(u8'##Размер шрифта', config.mafiaRender.font_size) then updateFont() config() end
+                    imgui.PopItemWidth()
+                    imgui.SameLine()
+                    if imgui.Button(fa.ARROWS_UP_DOWN_LEFT_RIGHT, imgui.ImVec2(53.75, 20)) then renderWindow[0] = not renderWindow[0] mafiaPosEdit = not mafiaPosEdit end
+                    local bold_int = font_flags.bold
+                    local bold_flag = bit.band(config.mafiaRender.flag, bold_int) == bold_int
 
-                    if imgui.Button(u8'Позиция', imgui.ImVec2(-1, -1)) then renderWindow[0] = not renderWindow[0] capturePosEdit = not capturePosEdit end
+                    if imgui.StatusButton(bold_flag, fa.BOLD, imgui.ImVec2(25, 25)) then
+                        config.mafiaRender.flag = config.mafiaRender.flag + (bold_flag and -bold_int or bold_int)
+                        config()
+                        updateFont()
+                    end
+                    imgui.SameLine() 
+                    local border_int = font_flags.border
+                    local border_flag = bit.band(config.mafiaRender.flag, border_int) == border_int
+
+                    if imgui.StatusButton(border_flag, fa.SQUARE, imgui.ImVec2(25, 25)) then
+                        config.mafiaRender.flag = config.mafiaRender.flag + (border_flag and -border_int or border_int)
+                        config()
+                        updateFont()
+                    end
+                    imgui.SameLine()
+                    local italic_int = font_flags.italic
+                    local italic_flag = bit.band(config.mafiaRender.flag, italic_int) == italic_int
+
+                    if imgui.StatusButton(italic_flag, fa.ITALIC, imgui.ImVec2(25, 25)) then
+                        config.mafiaRender.flag = config.mafiaRender.flag + (italic_flag and -italic_int or italic_int)
+                        config()
+                        updateFont()
+                    end
+                    imgui.SameLine()
+                    local shadow_int = font_flags.shadow
+                    local shadow_flag = bit.band(config.mafiaRender.flag, shadow_int) == shadow_int
+
+                    if imgui.StatusButton(shadow_flag, fa.EYE_LOW_VISION, imgui.ImVec2(25, 25)) then
+                        config.mafiaRender.flag = config.mafiaRender.flag + (shadow_flag and -shadow_int or shadow_int)
+                        config()
+                        updateFont()
+                    end
+                    imgui.Separator()
+                    imgui.PushItemWidth(125)
+                    if imgui.Combo(u8'Выравнивание', config.mafiaRender.align, ImAligns, #aligns) then config() end
+                    imgui.PopItemWidth()
+                elseif tab == 2 then 
+                    if imgui.Checkbox(u8(string.format("Состояние - [%s]", config.captureRender.enabled[0] and "Включен" or "Выключен")), config.captureRender.enabled) then config() end
+                    imgui.SameLine()
+                    if imgui.Checkbox(u8'Скрывать в реконе', config.captureRender.hideInSpec) then config() end
+                    imgui.PushItemWidth(210)
+                    if imgui.InputInt(u8'Кулдаун (мин)', config.captureRender.delay) then config() end
+                    imgui.PopItemWidth()
+                    imgui.Separator()
+                    imgui.Text(u8"Настройка шрифта")
+                    imgui.PushItemWidth(180)
+                    if imgui.InputText(u8'##Название шрифта', config.captureRender.font, 128) then updateFont() config() end
+                    imgui.PopItemWidth()
+                    imgui.SameLine()
+                    imgui.PushItemWidth(85)
+                    if imgui.InputInt(u8'##Размер шрифта', config.captureRender.font_size) then updateFont() config() end
+                    imgui.PopItemWidth()
+                    imgui.SameLine()
+                    if imgui.Button(fa.ARROWS_UP_DOWN_LEFT_RIGHT, imgui.ImVec2(53.75, 20)) then renderWindow[0] = not renderWindow[0] capturePosEdit = not capturePosEdit end
+                    local bold_int = font_flags.bold
+                    local bold_flag = bit.band(config.captureRender.flag, bold_int) == bold_int
+
+                    if imgui.StatusButton(bold_flag, fa.BOLD, imgui.ImVec2(25, 25)) then
+                        config.captureRender.flag = config.captureRender.flag + (bold_flag and -bold_int or bold_int)
+                        config()
+                        updateFont()
+                    end
+                    imgui.SameLine() 
+                    local border_int = font_flags.border
+                    local border_flag = bit.band(config.captureRender.flag, border_int) == border_int
+
+                    if imgui.StatusButton(border_flag, fa.SQUARE, imgui.ImVec2(25, 25)) then
+                        config.captureRender.flag = config.captureRender.flag + (border_flag and -border_int or border_int)
+                        config()
+                        updateFont()
+                    end
+                    imgui.SameLine()
+                    local italic_int = font_flags.italic
+                    local italic_flag = bit.band(config.captureRender.flag, italic_int) == italic_int
+
+                    if imgui.StatusButton(italic_flag, fa.ITALIC, imgui.ImVec2(25, 25)) then
+                        config.captureRender.flag = config.captureRender.flag + (italic_flag and -italic_int or italic_int)
+                        config()
+                        updateFont()
+                    end
+                    imgui.SameLine()
+                    local shadow_int = font_flags.shadow
+                    local shadow_flag = bit.band(config.captureRender.flag, shadow_int) == shadow_int
+
+                    if imgui.StatusButton(shadow_flag, fa.EYE_LOW_VISION, imgui.ImVec2(25, 25)) then
+                        config.captureRender.flag = config.captureRender.flag + (shadow_flag and -shadow_int or shadow_int)
+                        config()
+                        updateFont()
+                    end
+                    imgui.Separator()
+                    imgui.PushItemWidth(125)
+                    if imgui.Combo(u8'Выравнивание', config.captureRender.align, ImAligns, #aligns) then config() end
+                    imgui.PopItemWidth()
                 end
                 imgui.EndChild()
             end
@@ -270,30 +292,12 @@ imgui.OnFrame(function() return renderWindow[0] and not isGamePaused() end, func
 function sampev.onShowDialog(dialogId, style, title, button1, button2, text)
     if title:find("Панель администратора") then
         if currentFlooderType then
-            local lines = {}
-            local selectedIndex = -1
-            local defaultIndex = -1
             local pattern = ''
-            
             if currentFlooderType == 'mafia' then pattern = 'Общий список сражений мафий' else pattern = 'Общий список сражений банд' end
-
-            for line in text:gmatch('[^\r\n]+') do
-                line = line:gsub('{......}', '')
-                table.insert(lines, line)
-            end
-        
-            for i, line in ipairs(lines) do
-                if line:find(pattern, 1, true) then
-                    selectedIndex = i - 1
-                    break
-                end
-            end
             
-            local chosenIndex = selectedIndex ~= -1 and selectedIndex or defaultIndex
+            local selectedIndex = findListInDialog(text, style, pattern, false)
 
-            if chosenIndex ~= -1 then
-                sampSendDialogResponse(dialogId, 1, chosenIndex, nil)
-            end
+            sampSendDialogResponse(dialogId, 1, selectedIndex, nil)
             
             return false
         elseif isProcessingDialog then
@@ -345,41 +349,43 @@ end
 
 function mafiaRender()
     if not isPauseMenuActive() then        
-        local x, y = pos.mafia.x, pos.mafia.y
-
-        if settings.mafia.hideInSpec[0] and isSpectate then
+        if config.mafiaRender.hideInSpec[0] and isSpectate then
             return
         end
+        
+        local x, y = config.mafiaRender.x, config.mafiaRender.y
+        local fontHeight = renderGetFontDrawHeight(mafiaFont)
 
-        renderFontDrawTextAlign(mafiaFont, "Забитые стрелы:", x, y - 15, 0xFFFFFFFF, settings.mafia.align[0])
+        renderFontDrawTextAlign(mafiaFont, "Забитые стрелы:", x, y - fontHeight, 0xFFFFFFFF, config.mafiaRender.align[0])
         if #mafiaWars ~= 0 then
             for k, v in ipairs(mafiaWars) do
-                renderFontDrawTextAlign(mafiaFont, ("%s - %s"):format(v.date, v.mafias), x, y, 0xFFFFFFFF, settings.mafia.align[0])
-                y = y + 17
+                renderFontDrawTextAlign(mafiaFont, string.format("%s - %s", v.date, v.mafias), x, y, 0xFFFFFFFF, config.mafiaRender.align[0])
+                y = y + fontHeight
             end
         else
-            renderFontDrawTextAlign(mafiaFont, 'Отсутствуют', x, y, 0xFFFFFFFF, settings.mafia.align[0])
+            renderFontDrawTextAlign(mafiaFont, 'Отсутствуют', x, y, 0xFFFFFFFF, config.mafiaRender.align[0])
         end
     end
 end
 
 function captureRender()
     if not isPauseMenuActive() then
-        local x, y = pos.capture.x, pos.capture.y
-
-        if settings.capture.hideInSpec[0] and isSpectate then
+        if config.captureRender.hideInSpec[0] and isSpectate then
             return
         end
+        
+        local x, y = config.captureRender.x, config.captureRender.y
+        local fontHeight = renderGetFontDrawHeight(captureFont)
 
-        renderFontDrawTextAlign(captureFont, "Забитые капты:", x, y - 15, 0xFFFFFFFF, settings.capture.align[0])
+        renderFontDrawTextAlign(captureFont, "Забитые капты:", x, y - fontHeight, 0xFFFFFFFF, config.captureRender.align[0])
         if #ghettoWars ~= 0 then
             for k, v in ipairs(ghettoWars) do
                 
-                renderFontDrawTextAlign(captureFont, ("%s - %s"):format(v.date, v.bands), x, y, 0xFFFFFFFF, settings.capture.align[0])
-                y = y + 17
+                renderFontDrawTextAlign(captureFont, string.format("%s - %s", v.date, v.bands), x, y, 0xFFFFFFFF, config.captureRender.align[0])
+                y = y + fontHeight
             end
         else
-            renderFontDrawTextAlign(captureFont, 'Отсутствуют', x, y, 0xFFFFFFFF, settings.capture.align[0])
+            renderFontDrawTextAlign(captureFont, 'Отсутствуют', x, y, 0xFFFFFFFF, config.captureRender.align[0])
         end
     end
 end
@@ -394,7 +400,7 @@ function mafiaFlooder()
             currentFlooderType = "mafia"
             
             sampSendChat("/apanel")
-            wait(settings.mafia.delay[0] * 60 * 1000)
+            wait(config.mafiaRender.delay[0] * 60 * 1000)
         end
     end
 end
@@ -409,9 +415,41 @@ function captureFlooder()
             currentFlooderType = "capture"
             
             sampSendChat("/apanel")
-            wait(settings.capture.delay[0] * 60 * 1000)
+            wait(config.captureRender.delay[0] * 60 * 1000)
         end
     end
+end
+
+function imgui.Tooltip(text)
+    if imgui.IsItemHovered() then
+        imgui.BeginTooltip()
+        imgui.Text(text)
+        imgui.EndTooltip()
+    end
+end
+
+function imgui.StatusButton(status, ...)
+	local button
+
+	if status then
+        imgui.PushStyleColor(imgui.Col.Button, imgui.GetStyle().Colors[imgui.Col.CheckMark])
+        imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.GetStyle().Colors[imgui.Col.CheckMark])
+        imgui.PushStyleColor(imgui.Col.ButtonActive, imgui.GetStyle().Colors[imgui.Col.CheckMark])
+
+		button = imgui.Button(...)
+
+		imgui.PopStyleColor(3)
+	else
+		imgui.PushStyleColor(imgui.Col.Button, imgui.GetStyle().Colors[imgui.Col.FrameBg])
+		imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.GetStyle().Colors[imgui.Col.FrameBg])
+		imgui.PushStyleColor(imgui.Col.ButtonActive, imgui.GetStyle().Colors[imgui.Col.FrameBg])
+
+		button = imgui.Button(...)
+
+		imgui.PopStyleColor(3)
+	end
+
+	return button
 end
 
 function imgui.TextColoredRGB(text)
@@ -527,6 +565,51 @@ function get_cef(str)
 
 	raknetEmulPacketReceiveBitStream(220, bs)
 	raknetDeleteBitStream(bs)
+end
+
+function onConnectStateChanged(state)
+	if state then
+        return
+	else
+		isSpectate = false
+	end
+end
+
+local pRakClient__IsConnected
+
+function sampIsLocalPlayerConnected()
+	local status, err = pcall(function()
+		if RAK_CLIENT == 0 then
+			return false
+		end
+
+		if not pRakClient__IsConnected then
+			pRakClient__IsConnected = sampGetRakclientFuncAddressByIndex(18)
+		end
+
+		return callMethod(pRakClient__IsConnected, RAK_CLIENT, 1, 0, RAK_CLIENT) == 1
+	end)
+
+	return status and err or false
+end
+
+function findListInDialog(text, style, linePattern, caseSensitive)
+	if caseSensitive == false then
+		text = text:lower()
+		linePattern = linePattern:lower()
+	end
+
+	local lineIndex = 0
+
+	for line in string.gmatch(text, "[^\r\n]+") do
+		if string.find(line, linePattern, 1, true) then
+			return lineIndex - (style == 5 and 1 or 0)
+		end
+
+		lineIndex = lineIndex + 1
+	end
+    
+    return nil
 end
 
 function renderFontDrawTextAlign(font, text, x, y, color, align)

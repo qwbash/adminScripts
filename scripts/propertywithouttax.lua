@@ -10,7 +10,7 @@ u8                          = encoding.UTF8
 local directIni             = "properties.ini"
 local ini = inicfg.load({
     mimgui = {
-        style       = 0
+        style = 0
     }
 }, directIni)
 
@@ -39,7 +39,7 @@ end)
 
 imgui.OnFrame(function() return WinState[0] end, function(player)
         local resX, resY = getScreenResolution()
-        local sizeX, sizeY = 550, 500
+        local sizeX, sizeY = 550, 505
         imgui.SetNextWindowPos(imgui.ImVec2(resX / 2, resY / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
         imgui.SetNextWindowSize(imgui.ImVec2(sizeX, sizeY), imgui.Cond.FirstUseEver)
         if imgui.Begin(u8'Проверка складов и квартир', WinState, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoResize) then
@@ -48,7 +48,34 @@ imgui.OnFrame(function() return WinState[0] end, function(player)
                     tab = numberTab
                 end
             end
+            if tab == 1 or tab == 2 then
+                imgui.SetCursorPosY(450)
+                if imgui.Button(u8"Скопировать", imgui.ImVec2(80, 20)) then
+                    if tab == 1 then
+                        local lines = {}
 
+                        for _, v in ipairs(storages) do
+                            table.insert(lines, string.format("%s", v.owner))
+                        end
+                        
+                        clipboardBizText = table.concat(lines, "\n")
+                        imgui.SetClipboardText(u8(clipboardBizText))                      
+                    elseif tab == 2 then
+                        local lines = {}
+
+                        for _, v in ipairs(flats) do
+                            table.insert(lines, string.format("%s", v.owner))
+                        end
+
+                        clipboardBizText = table.concat(lines, "\n")
+                        imgui.SetClipboardText(u8(clipboardBizText))                        
+                    end
+                end
+                if imgui.Button(u8"Очистить", imgui.ImVec2(80, 20)) then 
+                    storages = {} 
+                    flats = {}
+                end
+            end
             imgui.SetCursorPos(imgui.ImVec2(95, 28))
             if imgui.BeginChild("info", imgui.ImVec2(-1, 445), true) then
                 if tab == 1 then                    
@@ -95,6 +122,9 @@ imgui.OnFrame(function() return WinState[0] end, function(player)
                     imgui.Separator()
                     imgui.TextWrapped(u8"\n[Склады] Для того, чтобы они появились в окне скрипта необходимо телепортироваться(зайти) в интерьер складского помещения.")
                     imgui.TextWrapped(u8"\n[Квартиры] Для того, чтобы они появились в окне скрипта необходимо на ресепшене ЖК открыть информацию о квартирах.\n\n")
+                    imgui.Separator()
+                    imgui.TextWrapped(u8"\n Кнопка 'Скопировать' нужна, чтобы быстро скопировать все ники в буфер обмена.")
+                    imgui.TextWrapped(u8"\n Кнопка 'Очистить' нужна, чтобы очистить найденые склады и квартиры в окне.")
                 end
                 imgui.EndChild()
             end
@@ -196,7 +226,7 @@ function sampev.onShowDialog(dialogId, style, title, button1, button2, text)
 end
 
 function sampev.onServerMessage(color, text)
-    if text:find("Вы телепортировались к складскому помещению uid.*") then
+    if WinState[0] and text:find("Вы телепортировались к складскому помещению uid.*") then
         return false
     end
 end
