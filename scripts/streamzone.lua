@@ -53,6 +53,7 @@ local config = {
         align           = imgui.new.int(0),
         hideInSpec      = imgui.new.bool(false),
         sort            = imgui.new.int(0),
+        dangerLevel     = imgui.new.int(10),
         normalTextColor = imgui.new.float[4](0.5569, 0.6118, 0.5882, 1.0),
         warnTextColor   = imgui.new.float[4](0.6588, 0.1961, 0.1961, 1.0),
         headerTextColor = imgui.new.float[4](1.0, 1.0, 1.0, 1.0)
@@ -99,9 +100,9 @@ end)
 imgui.OnFrame(function() return renderWindow[0] end, function(player)
         local resX, resY = getScreenResolution()
         imgui.SetNextWindowPos(imgui.ImVec2(resX / 2, resY / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
-        imgui.SetNextWindowSize(imgui.ImVec2(490, 440), imgui.Cond.FirstUseEver)
+        imgui.SetNextWindowSize(imgui.ImVec2(490, 460), imgui.Cond.FirstUseEver)
         if imgui.Begin(u8'Чекер зоны стрима', renderWindow, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoResize) then
-            if imgui.BeginChild('Child', imgui.ImVec2(-1, 380), true) then
+            if imgui.BeginChild('Child', imgui.ImVec2(-1, 400), true) then
                 if imgui.Checkbox(u8(string.format("Состояние - [%s]", config.streamzone.enable[0] and "Включен" or "Выключен")), config.streamzone.enable) then config() end                 
                 imgui.SameLine()
                 if imgui.Checkbox(u8"Скрывать в реконе", config.streamzone.hideInSpec) then config() end
@@ -153,19 +154,27 @@ imgui.OnFrame(function() return renderWindow[0] end, function(player)
                     updateFont()
                 end
                 imgui.Separator()
+                imgui.Text(u8"Сортировка по уровню")
+                imgui.SameLine()
                 imgui.PushItemWidth(170)
-                if imgui.Combo(u8'Сортировка по уровню', config.streamzone.sort, ImSorts, #sorts) then config() end
-                imgui.PopItemWidth()                
-                imgui.PushItemWidth(125)
-                if imgui.Combo(u8'Выравнивание', config.streamzone.align, ImAligns, #aligns) then config() end
+                if imgui.Combo(u8'##Сортировка по уровню', config.streamzone.sort, ImSorts, #sorts) then config() end
+                imgui.PopItemWidth()    
+                imgui.Text(u8"Выравнивание")
+                imgui.SameLine()
+                imgui.PushItemWidth(170)
+                if imgui.Combo(u8'##Выравнивание', config.streamzone.align, ImAligns, #aligns) then config() end
                 imgui.PopItemWidth()
                 imgui.Separator()
                 imgui.Text(u8"Настройки цвета")
                 if imgui.ColorEdit4(u8"Цвет заголовка", config.streamzone.headerTextColor) then config() end
-                if imgui.ColorEdit4(u8"Цвет игроков >10 уровня", config.streamzone.normalTextColor) then config() end
-                if imgui.ColorEdit4(u8"Цвет игроков <10 уровня", config.streamzone.warnTextColor) then config() end                    
+                if imgui.ColorEdit4(u8(string.format("Цвет игроков >%d уровня", config.streamzone.dangerLevel[0])), config.streamzone.normalTextColor) then config() end
+                if imgui.ColorEdit4(u8(string.format("Цвет игроков <%d уровня", config.streamzone.dangerLevel[0])), config.streamzone.warnTextColor) then config() end                    
                 imgui.Separator()
                 imgui.Text(u8'Настройки инфы')
+                if imgui.InputInt(u8"Опасный уровень", config.streamzone.dangerLevel) then config() end
+                imgui.SameLine()
+                imgui.Text(fa.CIRCLE_QUESTION)
+                imgui.Tooltip(u8"Уровень ниже этого числа будет выделяться заданным цветом")
                 if imgui.Checkbox(u8'Отображение организации', config.streamzone.org) then config() end 
                 if imgui.Checkbox(u8'Отображение скорости', config.streamzone.speed) then config() end
                 if imgui.Checkbox(u8'Отображение расстояния', config.streamzone.dist) then config() end    
@@ -186,6 +195,14 @@ imgui.OnFrame(function() return renderWindow[0] end, function(player)
         end
     end
 )
+
+function imgui.Tooltip(text)
+    if imgui.IsItemHovered() then
+        imgui.BeginTooltip()
+        imgui.Text(text)
+        imgui.EndTooltip()
+    end
+end
 
 function imgui.Link(link, name, myfunc)
 	local ImVec2 = imgui.ImVec2
@@ -323,7 +340,7 @@ function streamzone()
 
         for i = #players - config.streamzone.lines[0] + 1, #players do
             if players[i] ~= nil then
-                if players[i].lvl < 10 then
+                if players[i].lvl < config.streamzone.dangerLevel[0] then
                     renderFontDrawTextAlign(
                         streamZoneFont,
                         ("%s[%s] [LVL: %s]%s%s%s"):format(

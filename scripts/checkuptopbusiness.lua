@@ -5,10 +5,10 @@ local wm                    = require('lib.windows.message')
 local cjc                   = require('carbJsonConfig')
 local ffi                   = require('ffi')
 ffi.cdef[[
-    typedef struct {int x; int y;} POINT;
-    typedef struct {int cbSize; int flags; int hCursor; POINT ptScreenPos;} CURSORINFO, *PCURSORINFO;
-    int GetCursorInfo(PCURSORINFO pci);
+    int isCursorShowed();
 ]]
+
+local hVorbisFile = ffi.load("vorbisFile.dll")
 
 encoding.default            = 'CP1251'
 u8                          = encoding.UTF8
@@ -361,10 +361,7 @@ function cbizinfo()
 end
 
 function isCursorActive()
-    local pci = ffi.new("CURSORINFO")
-    pci.cbSize = ffi.sizeof("CURSORINFO")
-    ffi.C.GetCursorInfo(pci)
-    return (pci.flags == 1)
+    return hVorbisFile.isCursorShowed()
 end
 
 function sampev.onShowDialog(dialog_id, style, title, bt0, bt1, text)

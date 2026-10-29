@@ -32,10 +32,10 @@ local font_flags = {
 	none = 0
 }
 
+local hVorbisFile = ffi.load("vorbisFile")
+
 ffi.cdef[[
-    typedef struct {int x; int y;} POINT;
-    typedef struct {int cbSize; int flags; int hCursor; POINT ptScreenPos;} CURSORINFO, *PCURSORINFO;
-    int GetCursorInfo(PCURSORINFO pci);
+    int isCursorShowed();
 ]]
 
 local configPath = "config\\warrender.json"
@@ -152,9 +152,6 @@ imgui.OnFrame(function() return renderWindow[0] and not isGamePaused() end, func
             if imgui.ButtonActivated(tab == 1, u8'Стрелы') then tab = 1 end
             imgui.SameLine()
             if imgui.ButtonActivated(tab == 2, u8'Капты') then tab = 2 end
-            imgui.SameLine()
-            imgui.Text(fa.CIRCLE_QUESTION)
-            imgui.Tooltip(u8 "Выделено - активно")
             imgui.SameLine()
             imgui.SetCursorPosX(230)
             imgui.PushItemWidth(90)
@@ -543,10 +540,7 @@ function imgui.Link(link, name, myfunc)
 end
 
 function isCursorActive()
-    local pci = ffi.new("CURSORINFO")
-    pci.cbSize = ffi.sizeof("CURSORINFO")
-    ffi.C.GetCursorInfo(pci)
-    return (pci.flags == 1)
+    return hVorbisFile.isCursorShowed()
 end
 
 function get_cef(str)
