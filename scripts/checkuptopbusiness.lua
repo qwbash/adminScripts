@@ -437,7 +437,8 @@ function sampev.onShowDialog(dialog_id, style, title, bt0, bt1, text)
 
     if checkFamState then
         if title:find("GPS Навигатор") then
-            sampSendDialogResponse(dialog_id, 1, 1, "")
+            local searchIndex = findListInDialog(text, style, "Поиск")
+            sampSendDialogResponse(dialog_id, 1, searchIndex, "")
             return false
         end
         
@@ -544,6 +545,25 @@ function sampev.onServerMessage(color, text)
             return false
         end
     end
+end
+
+function findListInDialog(text, style, linePattern, caseSensitive)
+    if caseSensitive == false then
+        text = text:lower()
+        linePattern = linePattern:lower()
+    end
+
+    local lineIndex = 0
+
+    for line in string.gmatch(text, '[^\r\n]+') do
+        if string.find(line, linePattern, 1, true) then
+            return lineIndex - (style == 5 and 1 or 0)
+        end
+
+        lineIndex = lineIndex + 1
+    end
+
+    return nil
 end
 
 function theme(id)
